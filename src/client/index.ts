@@ -11,6 +11,8 @@ import { commandSpawn } from "../internal/gamelogic/spawn.js";
 import { commandMove } from "../internal/gamelogic/move.js";
 import { ExchangePerilDirect, PauseKey } from "../internal/routing/routing.js";
 import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
+import { subscribeJSON } from "../internal/pubsub/subscribe.js";
+import { handlerPause } from "./handler.js";
 
 async function main() {
   console.log("Starting Peril client...");
@@ -19,15 +21,24 @@ async function main() {
 
   const userName = await clientWelcome();
 
-  await declareAndBind(
+  // await declareAndBind(
+  //   conn,
+  //   ExchangePerilDirect,
+  //   `${PauseKey}.${userName}`,
+  //   PauseKey,
+  //   SimpleQueueType.Transient
+  // );
+
+  const gameState = new GameState(userName);
+
+  await subscribeJSON(
     conn,
     ExchangePerilDirect,
     `${PauseKey}.${userName}`,
     PauseKey,
-    SimpleQueueType.Transient
+    SimpleQueueType.Transient,
+    handlerPause(gameState)
   );
-
-  const gameState = new GameState(userName);
 
   printClientHelp();
 
