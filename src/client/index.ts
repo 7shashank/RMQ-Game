@@ -1,5 +1,77 @@
+import amqp from "amqplib";
+import {
+  clientWelcome,
+  printClientHelp,
+  getInput,
+  commandStatus,
+  printQuit,
+} from "../internal/gamelogic/gamelogic.js";
+import { GameState } from "../internal/gamelogic/gamestate.js";
+import { commandSpawn } from "../internal/gamelogic/spawn.js";
+import { commandMove } from "../internal/gamelogic/move.js";
+import { ExchangePerilDirect, PauseKey } from "../internal/routing/routing.js";
+import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
+
 async function main() {
   console.log("Starting Peril client...");
+  const R_MQ_CONN_STR = "amqp://guest:guest@localhost:5672/";
+  const conn = await amqp.connect(R_MQ_CONN_STR);
+
+  const userName = await clientWelcome();
+
+  await declareAndBind(
+    conn,
+    ExchangePerilDirect,
+    `${PauseKey}.${userName}`,
+    PauseKey,
+    SimpleQueueType.Transient
+  );
+
+  const gameState = new GameState(userName);
+
+  printClientHelp();
+
+  let isQuit = false;
+  while (!isQuit) {
+    const words = await getInput();
+    if (!words.length) continue;
+    switch (words[0]) {
+      case "spawn":
+        try {
+          commandSpawn(gameState, words);
+        } catch (error) {
+          console.log(`Error in commandSpawn:`, error);
+        }
+        break;
+      case "move":
+        try {
+          commandMove(gameState, words);
+          console.log("Move successful...");
+        } catch (error) {
+          console.log(`Error in commandMove:`, error);
+        }
+        break;
+      case "status":
+        try {
+          commandStatus(gameState);
+        } catch (error) {
+          console.log(`Error in commandStatus:`, error);
+        }
+        break;
+      case "help":
+        printClientHelp();
+        break;
+      case "spam":
+        console.log("Spamming not allowed yet!");
+        break;
+      case "quit":
+        isQuit = true;
+        printQuit();
+        break;
+      default:
+        console.log(`Don't understand the command`);
+    }
+  }
 }
 
 main().catch((err) => {
