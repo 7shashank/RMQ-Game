@@ -9,8 +9,8 @@ export async function declareAndBind(
   queueType: SimpleQueueType
 ): Promise<[Channel, amqp.Replies.AssertQueue]> {
   const channel = await conn.createChannel();
-  const pause_queue = await channel.assertQueue(
-    queueName, //"pause_queue"
+  const created_queue = await channel.assertQueue(
+    queueName, //"pause_queue",army_moves,...
     {
       durable: queueType === SimpleQueueType.Durable,
       autoDelete: queueType === SimpleQueueType.Transient,
@@ -19,12 +19,12 @@ export async function declareAndBind(
   );
 
   await channel.bindQueue(
-    pause_queue.queue,
+    created_queue.queue,
     exchange, //ExchangePerilDirect
     key //""
   );
 
-  return [channel, pause_queue];
+  return [channel, created_queue];
 }
 
 export enum SimpleQueueType {
