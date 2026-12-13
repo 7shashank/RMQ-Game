@@ -1,5 +1,6 @@
 import amqp from "amqplib";
 import type { Channel } from "amqplib";
+import { ExchangePerilDLQ } from "../routing/routing.js";
 
 export async function declareAndBind(
   conn: amqp.ChannelModel,
@@ -15,6 +16,7 @@ export async function declareAndBind(
       durable: queueType === SimpleQueueType.Durable,
       autoDelete: queueType === SimpleQueueType.Transient,
       exclusive: queueType === SimpleQueueType.Transient,
+      deadLetterExchange: ExchangePerilDLQ,
     }
   );
 
