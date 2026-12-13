@@ -7,7 +7,7 @@ export async function subscribeJSON<T>(
   queueName: string,
   key: string,
   queueType: SimpleQueueType,
-  handler: (data: T) => void
+  handler: (data: T) => AckType
 ): Promise<void> {
   const [channel, queue] = await declareAndBind(
     conn,
@@ -20,7 +20,28 @@ export async function subscribeJSON<T>(
   channel.consume(queue.queue, (message: amqp.ConsumeMessage | null) => {
     if (message === null) return;
     // console.log(Buffer.from(message.content).toString("utf-8"));
-    handler(JSON.parse(Buffer.from(message.content).toString("utf-8")));
-    channel.ack(message);
+    const ackType = handler(
+      JSON.parse(Buffer.from(message.content).toString("utf-8"))
+    );
+    switch (ackType) {
+      case AckType.Ack:
+        channel.ack(message);
+        console.log("client acked the message");
+        break;
+      case AckType.NackDiscard:
+        channel.nack(message, false, false);
+        console.log("client nacked the message");
+        break;
+      case AckType.NackRequeue:
+        channel.nack(message, false, true);
+        console.log("client nacked the message & requeued");
+        break;
+    }
   });
+}
+
+export enum AckType {
+  Ack,
+  NackRequeue,
+  NackDiscard,
 }
