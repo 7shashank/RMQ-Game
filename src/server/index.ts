@@ -9,6 +9,8 @@ import {
 } from "../internal/routing/routing.js";
 import { printServerHelp, getInput } from "../internal/gamelogic/gamelogic.js";
 // import type { PlayingState } from "../internal/gamelogic/gamestate.js";
+import { subscribeMsgPack } from "../internal/pubsub/consume.js";
+import { SimpleQueueType } from "../internal/pubsub/consume.js";
 
 async function main() {
   console.log("Starting Peril server...");
@@ -19,11 +21,20 @@ async function main() {
   const channel = await conn.createConfirmChannel();
   printServerHelp();
 
-  const gameLogsQ = await channel.assertQueue(GameLogSlug, {
-    durable: true,
-  });
+  // const gameLogsQ = await channel.assertQueue(GameLogSlug, {
+  //   durable: true,
+  // });
 
-  channel.bindQueue(gameLogsQ.queue, ExchangePerilTopic, `${GameLogSlug}.*`);
+  // channel.bindQueue(gameLogsQ.queue, ExchangePerilTopic, `${GameLogSlug}.*`);
+
+  await subscribeMsgPack(
+    conn,
+    ExchangePerilTopic,
+    `${GameLogSlug}`,
+    `${GameLogSlug}.*`,
+    SimpleQueueType.Durable
+    // handlerPause(gameState)
+  );
 
   let isQuit = false;
   while (!isQuit) {
