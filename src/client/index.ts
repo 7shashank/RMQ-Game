@@ -14,11 +14,12 @@ import {
   PauseKey,
   ExchangePerilTopic,
   ArmyMovesPrefix,
+  WarRecognitionsPrefix,
 } from "../internal/routing/routing.js";
 import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
 import { subscribeJSON } from "../internal/pubsub/subscribe.js";
 import publishJSON from "../internal/pubsub/publish.js";
-import { handlerPause, handlerMove } from "./handler.js";
+import { handlerPause, handlerMove, handlerWar } from "./handler.js";
 
 async function main() {
   console.log("Starting Peril client...");
@@ -36,6 +37,7 @@ async function main() {
   // );
 
   const gameState = new GameState(userName);
+  const channel = await conn.createConfirmChannel();
 
   await subscribeJSON(
     conn,
@@ -52,7 +54,16 @@ async function main() {
     `${ArmyMovesPrefix}.${userName}`,
     `${ArmyMovesPrefix}.*`,
     SimpleQueueType.Transient,
-    handlerMove(gameState)
+    handlerMove(gameState, channel)
+  );
+
+  await subscribeJSON(
+    conn,
+    ExchangePerilTopic,
+    `${WarRecognitionsPrefix}`,
+    `${WarRecognitionsPrefix}.*`,
+    SimpleQueueType.Durable,
+    handlerWar(gameState)
   );
 
   printClientHelp();
@@ -72,7 +83,6 @@ async function main() {
       case "move":
         try {
           const move = commandMove(gameState, words);
-          const channel = await conn.createConfirmChannel();
           await publishJSON(
             channel,
             ExchangePerilTopic,
