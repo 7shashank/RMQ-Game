@@ -39,14 +39,18 @@ export function handlerMove(
         defender: gs.getPlayerSnap(),
       };
 
-      await publishJSON(
-        channel,
-        ExchangePerilTopic,
-        `${WarRecognitionsPrefix}.${gs.getUsername()}`,
-        rw
-      );
+      try {
+        await publishJSON(
+          channel,
+          ExchangePerilTopic,
+          `${WarRecognitionsPrefix}.${gs.getUsername()}`,
+          rw
+        );
+      } catch (e) {
+        return AckType.NackRequeue;
+      }
 
-      return AckType.NackRequeue;
+      return AckType.Ack;
     }
     // return moveOutcome === MoveOutcome.Safe ||
     //   moveOutcome === MoveOutcome.MakeWar
