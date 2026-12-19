@@ -1,4 +1,5 @@
 import amqp from "amqplib";
+import type { ConfirmChannel } from "amqplib";
 import {
   clientWelcome,
   printClientHelp,
@@ -15,11 +16,13 @@ import {
   ExchangePerilTopic,
   ArmyMovesPrefix,
   WarRecognitionsPrefix,
+  GameLogSlug,
 } from "../internal/routing/routing.js";
 import { declareAndBind, SimpleQueueType } from "../internal/pubsub/consume.js";
 import { subscribeJSON } from "../internal/pubsub/subscribe.js";
-import publishJSON from "../internal/pubsub/publish.js";
+import publishJSON, { publishMsgPack } from "../internal/pubsub/publish.js";
 import { handlerPause, handlerMove, handlerWar } from "./handler.js";
+import type { GameLog } from "../internal/gamelogic/logs.js";
 
 async function main() {
   console.log("Starting Peril client...");
@@ -63,7 +66,7 @@ async function main() {
     `${WarRecognitionsPrefix}`,
     `${WarRecognitionsPrefix}.*`,
     SimpleQueueType.Durable,
-    handlerWar(gameState)
+    handlerWar(gameState, channel)
   );
 
   printClientHelp();
@@ -115,6 +118,24 @@ async function main() {
         console.log(`Don't understand the command`);
     }
   }
+}
+
+export async function publishGameLog(
+  channel: ConfirmChannel,
+  username: string,
+  message: string
+) {
+  const gameLog: GameLog = {
+    username,
+    message,
+    currentTime: new Date(),
+  };
+  await publishMsgPack(
+    channel,
+    ExchangePerilTopic,
+    `${GameLogSlug}.${username}`,
+    gameLog
+  );
 }
 
 main().catch((err) => {

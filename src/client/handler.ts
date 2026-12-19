@@ -17,6 +17,7 @@ import {
   WarRecognitionsPrefix,
 } from "../internal/routing/routing.js";
 import { handleWar, WarOutcome } from "../internal/gamelogic/war.js";
+import { publishGameLog } from "./index.js";
 
 export function handlerPause(gs: GameState): (ps: PlayingState) => AckType {
   return (ps: PlayingState) => {
@@ -60,8 +61,11 @@ export function handlerMove(
   };
 }
 
-export function handlerWar(gs: GameState): (rw: RecognitionOfWar) => AckType {
-  return (rw: RecognitionOfWar) => {
+export function handlerWar(
+  gs: GameState,
+  channel: ConfirmChannel
+): (rw: RecognitionOfWar) => Promise<AckType> | AckType {
+  return async (rw: RecognitionOfWar) => {
     const outcome = handleWar(gs, rw);
     let ackType;
     switch (outcome.result) {
@@ -71,14 +75,52 @@ export function handlerWar(gs: GameState): (rw: RecognitionOfWar) => AckType {
       case WarOutcome.NoUnits:
         ackType = AckType.NackDiscard;
         break;
-      case WarOutcome.OpponentWon || WarOutcome.Draw || WarOutcome.YouWon:
+      case WarOutcome.OpponentWon:
         ackType = AckType.Ack;
+        try {
+          await publishGameLog(
+            channel,
+            gs.getUsername(),
+            `${outcome.winner} won a war against ${outcome.loser}`
+          );
+        } catch (e) {
+          console.log("Fat Gaya reeee.....", e);
+          return AckType.NackRequeue;
+        }
+        break;
+      case WarOutcome.YouWon:
+        ackType = AckType.Ack;
+        try {
+          await publishGameLog(
+            channel,
+            gs.getUsername(),
+            `${outcome.winner} won a war against ${outcome.loser}`
+          );
+        } catch (e) {
+          console.log("Fat Gaya reeee.....", e);
+          return AckType.NackRequeue;
+        }
+        break;
+      case WarOutcome.Draw:
+        ackType = AckType.Ack;
+        try {
+          await publishGameLog(
+            channel,
+            gs.getUsername(),
+            `A war between ${outcome.attacker} and ${outcome.defender} resulted in a draw`
+          );
+        } catch (e) {
+          console.log("Fat Gaya reeee.....", e);
+          return AckType.NackRequeue;
+        }
         break;
       default:
         console.log(`Error in handlerWar: outcome.result is not recognized`);
+        // outcome.result;
         ackType = AckType.NackDiscard;
         break;
     }
+    console.log("**************** outcome.result: ", outcome.result);
     process.stdout.write("> ");
     return ackType;
   };
